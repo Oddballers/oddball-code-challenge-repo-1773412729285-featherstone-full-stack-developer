@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Secure Patient Search</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 2rem;
+        color: #1f2937;
+      }
+      h1 {
+        margin-bottom: 1rem;
+      }
+      .controls {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 1rem;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        font-weight: 600;
+      }
+      input, select {
+        padding: 0.5rem;
+        min-width: 220px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 1rem;
+      }
+      th, td {
+        border: 1px solid #d1d5db;
+        padding: 0.75rem;
+        text-align: left;
+      }
+      th {
+        background: #f3f4f6;
+      }
+      .meta {
+        margin-top: 0.5rem;
+        color: #4b5563;
+      }
+      .status {
+        margin-top: 1rem;
+        font-weight: 600;
+      }
+      .error {
+        color: #b91c1c;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Secure Patient Search</h1>
+
+      <section class="controls" aria-label="Search controls">
+        <label>
+          Search
+          <input id="searchInput" type="text" placeholder="Search by name or condition" />
+        </label>
+
+        <label>
+          Status
+          <select id="statusSelect">
+            <option value="all">All</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </label>
+      </section>
+
+      <div id="statusMessage" class="status" aria-live="polite"></div>
+      <div id="resultCount" class="meta"></div>
+
+      <table aria-label="Patient results">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Age</th>
+            <th>Condition</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </main>
+
+    <script>
+      const searchInput = document.getElementById('searchInput');
+      const statusSelect = document.getElementById('statusSelect');
+      const resultsBody = document.getElementById('resultsBody');
+      const resultCount = document.getElementById('resultCount');
+      const statusMessage = document.getElementById('statusMessage');
+
+      async function loadPatients() {
+        const params = new URLSearchParams();
+        if (searchInput.value.trim()) {
+          params.set('q', searchInput.value.trim());
+        }
+        if (statusSelect.value) {
+          params.set('status', statusSelect.value);
+        }
+
+        statusMessage.textContent = 'Loading...';
+        statusMessage.className = 'status';
+
+        try {
+          const response = await fetch(`/api/patients?${params.toString()}`);
+          if (!response.ok) {
+            throw new Error('Request failed');
+          }
+
+          const payload = await response.json();
+          renderRows(payload.data || []);
+          resultCount.textContent = `Total results: ${payload.total ?? 0}`;
+          statusMessage.textContent = '';
+        } catch (error) {
+          renderRows([]);
+          resultCount.textContent = 'Total results: 0';
+          statusMessage.textContent = 'Unable to load patient data.';
+          statusMessage.className = 'status error';
+        }
+      }
+
+      function renderRows(rows) {
+        resultsBody.innerHTML = '';
+
+        if (!rows.length) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 5;
+          td.textContent = 'No patients found.';
+          tr.appendChild(td);
+          resultsBody.appendChild(tr);
+          return;
+        }
+
+        for (const patient of rows) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${patient.id}</td>
+            <td>${patient.name}</td>
+            <td>${patient.age}</td>
+            <td>${patient.condition}</td>
+            <td>${patient.status}</td>
+          `;
+          resultsBody.appendChild(tr);
+        }
+      }
+
+      searchInput.addEventListener('input', loadPatients);
+      statusSelect.addEventListener('change', loadPatients);
+      loadPatients();
+    </script>
+  </body>
+</html>
